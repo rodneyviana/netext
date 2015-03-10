@@ -1262,7 +1262,7 @@ void WINAPIV
 ExtExtension::OutWrapVa(__in PCSTR Format,
                         __in va_list Args)
 {
-    StringCbVPrintf(s_String, sizeof(s_String), Format, Args);
+    StringCbVPrintfA(s_String, sizeof(s_String), Format, Args);
     OutWrapStr(s_String);
 }
 
@@ -1313,7 +1313,7 @@ PSTR
 ExtExtension::PrintCircleStringVa(__in PCSTR Format,
                                   __in va_list Args)
 {
-    StringCbVPrintf(s_String, sizeof(s_String), Format, Args);
+    StringCbVPrintfA(s_String, sizeof(s_String), Format, Args);
     return CopyCircleString(s_String);
 }
 
@@ -1368,7 +1368,7 @@ ExtExtension::AppendStringVa(__in PCSTR Format,
         ThrowInvalidArg("Append string buffer cannot use s_String");
     }
     
-    StringCbVPrintf(s_String, sizeof(s_String), Format, Args);
+    StringCbVPrintfA(s_String, sizeof(s_String), Format, Args);
     AppendBufferString(s_String);
 }
 
@@ -1666,7 +1666,7 @@ ExtExtension::GetOffsetSymbol(__in ULONG64 Offs,
                 const ULONG DispChars = 19;
                 
                 Name->Require(Need, DispChars);
-                StringCchPrintf(Name->GetBuffer() + (Need - 1),
+                StringCchPrintfA(Name->GetBuffer() + (Need - 1),
                                 DispChars,
                                 "+0x%I64x",
                                 LocalDisp);
@@ -3600,7 +3600,7 @@ ExtExtension::HelpAll(void)
 {
     char ModName[2 * MAX_PATH];
 
-    if (!GetModuleFileName(s_Module, ModName, EXT_DIMA(ModName)))
+    if (!GetModuleFileNameA(s_Module, ModName, EXT_DIMA(ModName)))
     {
         StringCbCopyA(ModName, sizeof(ModName),
                       "<Unable to get DLL name>");
