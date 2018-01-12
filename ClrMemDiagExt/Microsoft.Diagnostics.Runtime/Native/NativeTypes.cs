@@ -14,28 +14,47 @@ namespace Microsoft.Diagnostics.Runtime.Native
         private NativeModule _module;
         private uint _baseSize;
         private uint _componentSize;
-        private GCDesc _gcDesc;
+        private Lazy<GCDesc> _gcDesc;
         private bool _containsPointers;
         private int _index;
 
-        public NativeType(NativeHeap heap, int index, NativeModule module, string name, ulong eeType, Microsoft.Diagnostics.Runtime.Desktop.IMethodTableData mtData)
+        internal override GCDesc GCDesc { get { return _gcDesc.Value; } }
+
+        public NativeType(NativeHeap heap, int index, NativeModule module, string name, ulong eeType, Desktop.IMethodTableData mtData)
         {
             _heap = heap;
             _module = module;
             _name = name;
             _eeType = eeType;
             _index = index;
+            _gcDesc = new Lazy<GCDesc>(FillGCDesc);
 
-            _baseSize = mtData.BaseSize;
-            _componentSize = mtData.ComponentSize;
-            _containsPointers = mtData.ContainsPointers;
+            if (mtData != null)
+            {
+                _baseSize = mtData.BaseSize;
+                _componentSize = mtData.ComponentSize;
+                _containsPointers = mtData.ContainsPointers;
+            }
         }
 
-        public override int Index
+        internal override ClrMethod GetMethod(uint token)
         {
-            get { return _index; }
+            return null;
         }
 
+        public override ulong MethodTable
+        {
+            get
+            {
+                return _eeType;
+            }
+        }
+
+        public override IEnumerable<ulong> EnumerateMethodTables()
+        {
+            return new ulong[] { _eeType };
+        }
+        
         public override ClrModule Module
         {
             get
@@ -59,14 +78,13 @@ namespace Microsoft.Diagnostics.Runtime.Native
             }
             else
             {
-                uint count = 0;
                 uint countOffset = pointerSize;
                 ulong loc = objRef + countOffset;
 
                 var cache = _heap.MemoryReader;
                 if (!cache.Contains(loc))
                     cache = _heap.NativeRuntime.MemoryReader;
-
+                uint count;
                 if (!cache.ReadDword(loc, out count))
                     throw new Exception("Could not read from heap at " + objRef.ToString("x"));
 
@@ -84,43 +102,29 @@ namespace Microsoft.Diagnostics.Runtime.Native
 
         public override void EnumerateRefsOfObject(ulong objRef, Action<ulong, int> action)
         {
-            if (!_containsPointers)
-                return;
-
-            if (_gcDesc == null)
-                if (!FillGCDesc() || _gcDesc == null)
-                    return;
-
-            var size = GetSize(objRef);
-            var cache = _heap.MemoryReader;
-            if (!cache.Contains(objRef))
-                cache = _heap.NativeRuntime.MemoryReader;
-
-            _gcDesc.WalkObject(objRef, (ulong)size, cache, action);
+            if (_containsPointers)
+                Heap.EnumerateObjectReferences(objRef, this, false, action);
         }
 
 
-        private bool FillGCDesc()
+        private GCDesc FillGCDesc()
         {
             NativeRuntime runtime = _heap.NativeRuntime;
-
             int entries;
             if (!runtime.MemoryReader.TryReadDword(_eeType - (ulong)IntPtr.Size, out entries))
-                return false;
+                return null;
 
             // Get entries in map
             if (entries < 0)
                 entries = -entries;
-
             int read;
             int slots = 1 + entries * 2;
             byte[] buffer = new byte[slots * IntPtr.Size];
             if (!runtime.ReadMemory(_eeType - (ulong)(slots * IntPtr.Size), buffer, buffer.Length, out read) || read != buffer.Length)
-                return false;
+                return null;
 
             // Construct the gc desc
-            _gcDesc = new GCDesc(buffer);
-            return true;
+            return new GCDesc(buffer);
         }
 
         public override ClrHeap Heap
@@ -220,7 +224,8 @@ namespace Microsoft.Diagnostics.Runtime.Native
 
         public override void EnumerateRefsOfObjectCarefully(ulong objRef, Action<ulong, int> action)
         {
-            EnumerateRefsOfObject(objRef, action);
+            if (_containsPointers)
+                _heap.EnumerateObjectReferences(objRef, this, true, action);
         }
 
         public override uint MetadataToken

@@ -2,13 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text;
 
-namespace Microsoft.Diagnostics.Runtime
+namespace Microsoft.Diagnostics.Runtime.Utilities
 {
     internal struct SigParser
     {
@@ -78,7 +75,7 @@ namespace Microsoft.Diagnostics.Runtime
 
         public bool GetData(out int data)
         {
-            int size = 0;
+            int size;
             if (UncompressData(out data, out size))
             {
                 SkipBytes(size);
@@ -122,7 +119,7 @@ namespace Microsoft.Diagnostics.Runtime
                 if (sigTemp.GetByte(out elemType))
                 {
                     etype = elemType;
-                    this.CopyFrom(sigTemp);
+                    CopyFrom(sigTemp);
                     return true;
                 }
             }
@@ -212,8 +209,7 @@ namespace Microsoft.Diagnostics.Runtime
 
             if (!sigTemp.SkipAnyVASentinel())
                 return false;
-
-            byte bElementType = 0;
+            byte bElementType;
             if (!sigTemp.GetByte(out bElementType))
                 return false;
 
@@ -302,16 +298,13 @@ namespace Microsoft.Diagnostics.Runtime
 
             if (!sigTemp.SkipAnyVASentinel())
                 return false;
-
-            byte bElementType = 0;
+            byte bElementType;
             if (!sigTemp.PeekByte(out bElementType))
                 return false;
-
-
+            
             while ((ELEMENT_TYPE_CMOD_REQD == bElementType) || (ELEMENT_TYPE_CMOD_OPT == bElementType))
             {
                 sigTemp.SkipBytes(1);
-
                 int token;
                 if (!sigTemp.GetToken(out token))
                     return false;
@@ -342,10 +335,7 @@ namespace Microsoft.Diagnostics.Runtime
             SigParser sigTemp = new SigParser(this);
             if (!sigTemp.SkipAnyVASentinel())
                 return false;
-
-
-            byte bElementType = 0;
-
+            byte bElementType;
             if (!sigTemp.PeekByte(out bElementType))
                 return false;
 
@@ -355,7 +345,6 @@ namespace Microsoft.Diagnostics.Runtime
                    ELEMENT_TYPE_PINNED == bElementType)
             {
                 sigTemp.SkipBytes(1);
-
                 int token;
                 if (!sigTemp.GetToken(out token))
                     return false;
@@ -383,7 +372,7 @@ namespace Microsoft.Diagnostics.Runtime
 
         private bool SkipAnyVASentinel()
         {
-            byte bElementType = 0;
+            byte bElementType;
             if (!PeekByte(out bElementType))
                 return false;
 
@@ -401,7 +390,7 @@ namespace Microsoft.Diagnostics.Runtime
                 return false;
 
             int tmp;
-            if (!Microsoft.Diagnostics.Runtime.Desktop.DesktopRuntimeBase.IsPrimitive((ClrElementType)typ))
+            if (!ClrRuntime.IsPrimitive((ClrElementType)typ))
             {
                 switch (typ)
                 {
@@ -457,7 +446,6 @@ namespace Microsoft.Diagnostics.Runtime
                             while (sizes-- != 0)
                                 if (!GetData(out tmp))
                                     return false;
-
                             int bounds;
                             if (!GetData(out bounds))
                                 return false;
@@ -499,18 +487,14 @@ namespace Microsoft.Diagnostics.Runtime
         private bool SkipMethodHeaderSignature(out int pcArgs)
         {
             pcArgs = 0;
-
+            int uCallConv;
             // Skip calling convention
-            int uCallConv, tmp;
             if (!GetCallingConvInfo(out uCallConv))
                 return false;
 
-            if ((uCallConv == IMAGE_CEE_CS_CALLCONV_FIELD) ||
-                (uCallConv == IMAGE_CEE_CS_CALLCONV_LOCAL_SIG))
-            {
+            if (uCallConv == IMAGE_CEE_CS_CALLCONV_FIELD || uCallConv == IMAGE_CEE_CS_CALLCONV_LOCAL_SIG)
                 return false;
-            }
-
+            int tmp;
             // Skip type parameter count
             if ((uCallConv & IMAGE_CEE_CS_CALLCONV_GENERIC) == IMAGE_CEE_CS_CALLCONV_GENERIC)
                 if (!GetData(out tmp))
@@ -533,8 +517,7 @@ namespace Microsoft.Diagnostics.Runtime
             int args;
             if (!SkipMethodHeaderSignature(out args))
                 return false;
-
-
+            
             // Skip args.
             while (args-- > 0)
                 if (!SkipExactlyOne())
