@@ -1729,7 +1729,7 @@ EXT_COMMAND(weval,
 			"{nospace;b,o;;Do not print line feed or spaces between fields.}"
             "{;x,r;;Query;Full Query}")
 {
-		INIT_API();
+		DO_INIT_API;
 		std::string list = GetUnnamedArgStr(0);
 		bool nofield = HasArg("nofield");
 		bool nospace = HasArg("nospace");
@@ -1982,7 +1982,7 @@ EXT_COMMAND(wfrom,
 			"{array;ed,o;;object;array address}"
             "{;x,r;;Query;Full Query}")
 {
-	INIT_API();
+	DO_INIT_API;
 
 	FromFlags flags;
 

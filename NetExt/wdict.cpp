@@ -145,7 +145,7 @@ EXT_COMMAND(wruntime,
 	"{{custom}}"
 	)
 {
-	INIT_API();
+	DO_INIT_API;
 	Out("Runtime Settings per Application Pool\n");
 	FromFlags flags;
 	ZeroMemory(&flags, sizeof(flags));
@@ -165,7 +165,7 @@ EXT_COMMAND(wtoken,
 	"{value;s,o;;Dump only if value match. Optional (e.g. -value a4ghj8abcd*)}"
 	)
 {
-	INIT_API();
+	DO_INIT_API;
 	CLRDATA_ADDRESS addr = 0;
 	bool httpContext = false;
 	if(HasUnnamedArg(0)) 
@@ -366,7 +366,7 @@ EXT_COMMAND(wcookie,
 	"{min;e,o;;Only show when Total>=min. Optional (e.g. -min 2)}"
 	)
 {
-	INIT_API();
+	DO_INIT_API;
 	CLRDATA_ADDRESS addr = 0;
 	if(HasUnnamedArg(0)) 
 	{
@@ -607,7 +607,7 @@ EXT_COMMAND(wkeyvalue,
 			"{;e,r;;Address,NameObjectCollection Address}"
 			)
 {
-	INIT_API();
+	DO_INIT_API;
 	CLRDATA_ADDRESS addr = GetUnnamedArgU64(0);
 	DumpNamedKeys(addr);
 }
@@ -617,7 +617,7 @@ EXT_COMMAND(wdict,
 			"{;e,r;;Address,Dictionary Address}"
 			)
 {
-	INIT_API();
+	DO_INIT_API;
 	CLRDATA_ADDRESS addr = GetUnnamedArgU64(0);
 	ObjDetail obj(addr);
 	if(!obj.IsValid() || !obj.classObj.Implement(L"System.Collections.Generic.Dictionary*"))
@@ -739,7 +739,7 @@ EXT_COMMAND(whashset,
 	// (m_buckets/m_slots, Slot { hashCode, value, next }) that has not been
 	// implemented here - this command will simply fail to locate fields on a
 	// desktop dump rather than misinterpret it.
-	INIT_API();
+	DO_INIT_API;
 	CLRDATA_ADDRESS addr = GetUnnamedArgU64(0);
 	ObjDetail obj(addr);
 	if(!obj.IsValid() || !obj.classObj.Implement(L"System.Collections.Generic.HashSet*"))
@@ -841,7 +841,7 @@ EXT_COMMAND(whash,
 			"{;e,r;;Address,Hash Table Address}"
 			)
 {
-	INIT_API();
+	DO_INIT_API;
 	CLRDATA_ADDRESS addr = GetUnnamedArgU64(0);
 	HashInternal(addr);
 }
@@ -859,7 +859,7 @@ EXT_COMMAND(wconfig,
 			"{{custom}}"
 			)
 {
-	INIT_API();
+	DO_INIT_API;
 	if(!indc)
 	{
 		Dml("To list .config file lines, run <link cmd=\"!windex;!wconfig\">!windex</link> first\n");
@@ -924,7 +924,7 @@ EXT_COMMAND(whttp,
 
 			)
 {
-	INIT_API();
+	DO_INIT_API;
 
 	std::vector<std::string> fields;
 	fields.push_back("_thread");
@@ -1284,7 +1284,7 @@ EXT_COMMAND(whttpcore,
 			"{order;b,o;;Order by request start time}"
 			)
 {
-	INIT_API();
+	DO_INIT_API;
 
 	// AppStarted in Kestrel's RequestProcessingStatus (stable value since ASP.NET Core 3.0)
 	const int appStarted = 3;
@@ -1984,7 +1984,7 @@ EXT_COMMAND(wconcurrentdict,
 	"Dump ConcurrentDictionary. Use '!whelp wconcurrentdict' for detailed help",
 	"{;e,r;;Address,ConcurrentDictionary Address}")
 {
-	INIT_API();
+	DO_INIT_API;
 
 	CLRDATA_ADDRESS addr = GetUnnamedArgU64(0);
 	ObjDetail obj_detail(addr);

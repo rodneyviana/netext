@@ -61,7 +61,7 @@ EXT_COMMAND(wheap,
 			"{mt;s,o;;List of Method Tables to include (eg. -mt 7012ab8,70ac080)}")
 
 {
-		INIT_API();
+		DO_INIT_API;
 
 		string typeStr;
 		string mtStr;
