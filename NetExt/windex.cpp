@@ -70,7 +70,7 @@ EXT_COMMAND(windex,
 	flags.fignorestate = HasArg("ignorestate");
 	flags.fsave = HasArg("save");
 	flags.fload = HasArg("load");
-	INIT_API();
+	DO_INIT_API;
 	std::unique_ptr<Heap> heap(new Heap());
 
 	if(flags.fsave && flags.fload)

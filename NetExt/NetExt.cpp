@@ -807,7 +807,7 @@ EXT_COMMAND(wdae,
 	}
 	using namespace NetExtShim;
 
-	INIT_API();
+	DO_INIT_API;
 	CComPtr<IMDObjectEnum> objEnum;
 	pTarget->CreateEnum(&objEnum);
 	MatchingAddresses Addresses;
@@ -836,7 +836,7 @@ EXT_COMMAND(wpe,
 		      "{;e,o;;Address,Exception Address}")  
 
 {   
-    INIT_API();   
+    DO_INIT_API;   
    
     CLRDATA_ADDRESS addr = 0;   
     
@@ -926,7 +926,7 @@ EXT_COMMAND(wsetruntime,
 			)
 {
 	int i = GetUnnamedArgU64(0);
-    INIT_API();   
+    DO_INIT_API;   
 	NetExtShim::IMDRuntime *runTime = NULL;
 
 	HRESULT hr = pTarget->SetCurrentRuntime(i, &runTime);

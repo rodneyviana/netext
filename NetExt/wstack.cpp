@@ -20,6 +20,15 @@ const char *reg64[]= {"@rax", "@rbx", "@rcx", "@rdx", "@rdx", "@rsi",
 
 const char *reg32[]= {"@eax", "@ebx", "@ecx", "@edx", "@esi", "@edi" };
 
+// ARM64 (e.g. Linux arm64 core dumps): x0-x7 carry arguments (the x64 rcx/rdx/r8/r9 role),
+// x8-x18 are scratch and x19-x28 are callee-saved, so any of them can hold a live object
+// reference. fp (x29) and lr (x30) are frame/return addresses and never point into the GC heap.
+const char *regArm64[]= {"@x0", "@x1", "@x2", "@x3", "@x4", "@x5", "@x6", "@x7",
+						 "@x8", "@x9", "@x10", "@x11", "@x12", "@x13", "@x14", "@x15",
+						 "@x16", "@x17", "@x18", "@x19", "@x20", "@x21", "@x22", "@x23",
+						 "@x24", "@x25", "@x26", "@x27", "@x28" };
+#define regsArm64c (sizeof(regArm64)/sizeof(regArm64[0]))
+
 CLRDATA_ADDRESS GetRegAddr(const char* Reg)
 {
 	return g_ExtInstancePtr->EvalExprU64(Reg);
@@ -29,6 +38,18 @@ void GetRegs(RegsMap& Regs, int WordSize = sizeof(void*))
 {
 	Regs.clear();
 	int i;
+	// The register set follows the *target's* processor, not the host's: an x64 debugger
+	// opening an ARM64 dump has no @rax..@r15, and evaluating them throws.
+	ULONG machine = 0;
+	if(SUCCEEDED(g_ExtInstancePtr->m_Control->GetEffectiveProcessorType(&machine)) &&
+		machine == IMAGE_FILE_MACHINE_ARM64)
+	{
+		for(size_t j=0;j<regsArm64c;j++)
+		{
+			Regs[regArm64[j]]=GetRegAddr(regArm64[j]);
+		}
+		return;
+	}
 	if(WordSize == 8)
 	{
 		for(i=0;i<regs64c;i++)

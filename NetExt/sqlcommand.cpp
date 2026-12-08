@@ -47,7 +47,7 @@ EXT_COMMAND(wsql,
 	"{active;b,o;;Show only commands with active connections}"
 	)
 {
-	INIT_API();
+	DO_INIT_API;
 	SqlFlags flag;
 	flag.Address = HasUnnamedArg(0) ? GetUnnamedArgU64(0) : 0;
 	if(!indc && (flag.Address == 0))

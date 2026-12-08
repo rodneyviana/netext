@@ -61,7 +61,7 @@ EXT_COMMAND(wselect,
 	//Out("*DEBUG*Fields: %s\n", temp.c_str());
 	//Out("*DEBUG*From: %s\n", sql._obj.c_str());
 
-	INIT_API();
+	DO_INIT_API;
 
 	UINT64 addr=EvalExprU64(sql._obj.c_str());
 	//boost::spirit::qi::uint_parser<UINT64, 16, 1, -1> bighex;
