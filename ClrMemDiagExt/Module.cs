@@ -256,18 +256,30 @@ namespace NetExt.Shim
         {
             if (BaseAddress == 0)
                 return 0;
-            var sectionId = SectionStart;
-            uint sections = 0;
-            MEMORY_BASIC_INFORMATION64 mbi = new MEMORY_BASIC_INFORMATION64();
-
-            mbi = DebugApi.AddressType(BaseAddress);
+            MEMORY_BASIC_INFORMATION64 mbi = DebugApi.AddressType(BaseAddress);
             if (!DebugApi.IsIDNA && mbi.Protect == PAGE.NOACCESS)
             {
                 DebugApi.WriteLine("Unable to read memory at %p", BaseAddress);
                 return 0;
             }
 
-            bool bIsImage = (DebugApi.IsIDNA || mbi.Type == MEM.IMAGE || mbi.Type == MEM.PRIVATE);
+            IMAGE_SECTION_HEADER section;
+            if (!TryGetSectionForRva(Rva, out section))
+                return 0; // RVA could not be found
+
+            ulong start = IsImageLayout ? section.VirtualAddress : section.PointerToRawData;
+            return BaseAddress + (ulong)Rva - (ulong)section.VirtualAddress + start;
+        }
+
+        /// <summary>
+        /// Finds the section header whose raw data contains the RVA. Section headers sit at the same
+        /// place in both layouts (they are part of the headers), so this needs no layout knowledge.
+        /// </summary>
+        private bool TryGetSectionForRva(ulong Rva, out IMAGE_SECTION_HEADER section)
+        {
+            section = new IMAGE_SECTION_HEADER();
+            var sectionId = SectionStart;
+            uint sections = 0;
 
             if (FileImageType == ImageType.Pe32bit)
             {
@@ -283,37 +295,75 @@ namespace NetExt.Shim
             }
             for (int i = 0; i < sections; i++)
             {
-                IMAGE_SECTION_HEADER section = new IMAGE_SECTION_HEADER();
                 if (!DebugApi.ReadMemory<IMAGE_SECTION_HEADER>(sectionId, out section))
                 {
                     Debug.WriteLine("[RVA] Unable to read IMAGE_SECTION_HEADER");
-                    return 0;
+                    return false;
                 }
 
                 if ((Rva >= section.VirtualAddress) &&
                     (Rva < (section.VirtualAddress + section.SizeOfRawData)))
-                {
-                    // RVA is in this section, we can now resolve it.
+                    return true;
 
-                    ulong start = 0;
-                    if (bIsImage)
-                        start = section.VirtualAddress;
-                    else
-                        start = section.PointerToRawData;
-
-                    ulong address = BaseAddress + (ulong)Rva - (ulong)section.VirtualAddress + start; // (ulong)section.PointerToRawData;
-
-
-                    return address;
-                }
-
-                // Next section
                 sectionId += (uint)Marshal.SizeOf(typeof(IMAGE_SECTION_HEADER));
-
             }
+            return false;
+        }
 
-            // RVA could not be found
-            return 0;
+        private bool? imageLayout;
+
+        /// <summary>
+        /// True when the module is mapped with the loader's section alignment (image layout), false when
+        /// the file bytes are mapped as-is (flat layout). Windows loads PE files as images, but CoreCLR on
+        /// Linux/macOS maps managed assemblies flat, and the memory type in a Linux dump does not say which.
+        /// For a managed PE the CLR header can only be valid at one of the two candidate addresses, so it
+        /// decides; otherwise (native PE, or the header's section has VA == file offset) fall back to the
+        /// memory type as before.
+        /// </summary>
+        public bool IsImageLayout
+        {
+            get
+            {
+                if (!imageLayout.HasValue)
+                    imageLayout = DetectImageLayout();
+                return imageLayout.Value;
+            }
+        }
+
+        private bool DetectImageLayout()
+        {
+            if (DebugApi.IsIDNA)
+                return true;
+
+            MEMORY_BASIC_INFORMATION64 mbi = DebugApi.AddressType(BaseAddress);
+            bool fromMemoryType = mbi.Type == MEM.IMAGE || mbi.Type == MEM.PRIVATE;
+
+            ulong corRva = 0;
+            if (FileImageType == ImageType.Pe64bit)
+                corRva = OptionalHeader.CLRRuntimeHeader.VirtualAddress;
+            else if (FileImageType == ImageType.Pe32bit)
+                corRva = OptionalHeader32.CLRRuntimeHeader.VirtualAddress;
+            if (corRva == 0)
+                return fromMemoryType;
+
+            IMAGE_SECTION_HEADER section;
+            if (!TryGetSectionForRva(corRva, out section) || section.VirtualAddress == section.PointerToRawData)
+                return fromMemoryType;
+
+            bool imageOk = IsCorHeaderAt(BaseAddress + corRva);
+            bool flatOk = IsCorHeaderAt(BaseAddress + corRva - section.VirtualAddress + section.PointerToRawData);
+            if (imageOk != flatOk)
+                return imageOk;
+            return fromMemoryType;
+        }
+
+        private static bool IsCorHeaderAt(ulong address)
+        {
+            IMAGE_COR20_HEADER cor;
+            if (!DebugApi.ReadMemory<IMAGE_COR20_HEADER>(address, out cor))
+                return false;
+            return cor.cb == 0x48 && cor.MajorRuntimeVersion == 2 &&
+                cor.MetaData.VirtualAddress != 0 && cor.MetaData.Size != 0;
         }
 
         public IMAGE_NT_HEADERS32 NTHeader32
@@ -608,7 +658,7 @@ namespace NetExt.Shim
                 return false;
             }
 
-            bool bIsImage = DebugApi.IsIDNA || (mbi.Type == MEM.IMAGE || mbi.Type == MEM.PRIVATE);
+            bool bIsImage = IsImageLayout;
 
             IMAGE_DOS_HEADER dosHeader = DOSHeader;
 
