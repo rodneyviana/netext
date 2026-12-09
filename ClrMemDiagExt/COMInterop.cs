@@ -4073,7 +4073,7 @@ namespace NetExt.Shim
             Module mod = IP == 0 ? DebugApi.ModuleFromScope : DebugApi.GetModuleFromIp(IP);
             if (mod == null || !mod.IsClr)
             {
-                Exports.WriteLine("Module {0} is not managed or could not be found. No source will be created.", mod.Name);
+                Exports.WriteLine("Module {0} is not managed or could not be found. No source will be created.", mod == null ? "<unknown>" : mod.Name);
                 Exports.WriteLine("Move to the frame context in the stack where you want the code created (example .frame 3)");
                 return HRESULTS.E_FAIL;
             }
@@ -4083,7 +4083,8 @@ namespace NetExt.Shim
                 if (!isExeCreated)
                     return HRESULTS.E_FAIL;
 
-                string[] parts = mod.FullPath.Split('\\');
+                // Linux module paths use '/', Windows ones '\'
+                string[] parts = mod.FullPath.Split('\\', '/');
                 string exeFolder = Path.Combine(toolsPath, "lib");
                 string symFolder = Path.Combine(toolsPath, "sym");
                 if (!Directory.Exists(exeFolder))
@@ -4097,7 +4098,7 @@ namespace NetExt.Shim
                 string source = Path.Combine(symFolder, Path.ChangeExtension(parts[parts.Length - 1], "cs"));
                 string symbol = Path.Combine(symFolder, Path.ChangeExtension(parts[parts.Length - 1], "pdb"));
 
-                Stream fileStream = File.OpenWrite(file);
+                Stream fileStream = File.Create(file);
                 try
                 {
                     mod.SaveToStream(fileStream);
@@ -4539,7 +4540,7 @@ namespace NetExt.Shim
             bool success = false;
             try
             {
-                using (Stream fs = File.OpenWrite(curPath))
+                using (Stream fs = File.Create(curPath))
                 {
                     success = module.SaveToStream(fs);
                 }
