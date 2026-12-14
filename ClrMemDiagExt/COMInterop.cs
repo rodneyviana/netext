@@ -4087,6 +4087,10 @@ namespace NetExt.Shim
                 string[] parts = mod.FullPath.Split('\\', '/');
                 string exeFolder = Path.Combine(toolsPath, "lib");
                 string symFolder = Path.Combine(toolsPath, "sym");
+                var runtime = DebugApi.Runtime;
+                bool isCore = runtime.ClrInfo.Flavor == ClrFlavor.Core;
+                if (isCore)
+                    symFolder = Path.Combine(symFolder, Guid.NewGuid().ToString("N"));
                 if (!Directory.Exists(exeFolder))
                     Directory.CreateDirectory(exeFolder);
                 if (!Directory.Exists(symFolder))
@@ -4129,6 +4133,19 @@ namespace NetExt.Shim
                     return decomp.ExitCode;
                 }
 
+                if (isCore)
+                {
+                    try
+                    {
+                        StackFrame.RegisterGeneratedPdb(runtime, mod.BaseAddress, symbol);
+                    }
+                    catch (IOException ex)
+                    {
+                        Exports.WriteLine("Unable to read generated PDB '{0}': {1}", symbol, ex.Message);
+                        return HRESULTS.E_FAIL;
+                    }
+                }
+
                 DebugApi.AddToSourcePath(symFolder);
                 DebugApi.AddToSymPath(symFolder);
                 DebugApi.IgnoreSymbolMismatch();
@@ -4162,7 +4179,9 @@ namespace NetExt.Shim
                 Exports.WriteLine("No source file for managed code at {0:%p}", nativeFrame.InstructionOffset);
                 return HRESULTS.E_FAIL;
             }
-            string filePath = DebugApi.GetSourcePath(sourceInfo.File, frame.ManagedModule.ImageBase, sourceInfo.GetUrlBaseForSource());
+            string filePath = sourceInfo.IsGenerated
+                ? (File.Exists(sourceInfo.File) ? sourceInfo.File : null)
+                : DebugApi.GetSourcePath(sourceInfo.File, frame.ManagedModule.ImageBase, sourceInfo.GetUrlBaseForSource());
 
             if (String.IsNullOrEmpty(filePath))
             {
@@ -4296,7 +4315,7 @@ namespace NetExt.Shim
                 var sourceLocation = frame.SourceLocation;
                 Exports.WriteDml("<link cmd=\".frame {0:x2}{1}\">{0:x2}</link> ", frame.FrameNumber, !sourceLocation.IsManaged || String.IsNullOrWhiteSpace(sourceLocation.File) ? "" : String.Format(";!wopensource 0x{0:x}", sourceLocation.Address));
                 Exports.Write(frame.ToString());
-                Exports.WriteDml("{0}", frame.SourceLocation.ToString(true));
+                Exports.WriteDml("{0}", sourceLocation.ToString(true));
 #if DEBUG
                 if (sourceLocation.Start != 0)
                     Exports.WriteDml("<link cmd=\"u {0:%p} {1:%p}\"> {0:%p} {1:%p}</link> ", sourceLocation.Start, sourceLocation.End);

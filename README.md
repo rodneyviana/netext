@@ -1,7 +1,7 @@
 # UPDATE
 **Now supporting Linux dump files!**
 
-# LATEST VERSION: 3.0.11.5000  [here](https://github.com/rodneyviana/netext/releases)
+# LATEST VERSION: 3.0.12.5000  [here](https://github.com/rodneyviana/netext/releases)
 # Description
 *Getting started*
 - Open WinDBG. Load netext
@@ -2019,6 +2019,11 @@ source code in C# and create a symbol file to associate the
 context address with the reflect source code line.
 If an IP (Instruction Pointer) address is specified it will reflect the code
 JITted on the IP.
+
+On .NET Core and .NET 5+, use !wk or !wopensource <IP-Address> in the same
+debugger session to find the generated source. Its line numbers refer to the
+decompiled file, not the original source that SOS may show. Native WinDbg
+commands such as kp and .open -a do not use NetExt's managed source mapping.
 
 Why it is useful:
 ================================

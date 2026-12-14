@@ -1,4 +1,4 @@
-// Source Date: Wednesday, August 19, 2026 10:39:22 AM
+// Source Date: Monday, December 14, 2026 3:16:42 PM
 // Source File: C:\Users\fox_m\OneDrive\NewNetExt\netext\NetExt\helptxt.txt
 // This file was generated. Do not modify. Modify Source File instead
 #include "netext.h"
@@ -485,6 +485,11 @@ EXT_COMMAND(whelp,
 		Dml("context address with the reflect source code line.\n");
 		Dml("If an IP (Instruction Pointer) address is specified it will reflect the code\n");
 		Dml("JITted on the IP.\n");
+		Dml("\n");
+		Dml("On .NET Core and .NET 5+, use !wk or !wopensource &lt;IP-Address&gt; in the same\n");
+		Dml("debugger session to find the generated source. Its line numbers refer to the\n");
+		Dml("decompiled file, not the original source that SOS may show. Native WinDbg\n");
+		Dml("commands such as kp and .open -a do not use NetExt's managed source mapping.\n");
 		Dml("\n");
 		Dml("Why it is useful:\n");
 		Dml("================================\n");

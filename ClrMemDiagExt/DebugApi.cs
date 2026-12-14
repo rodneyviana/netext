@@ -1,10 +1,12 @@
 ﻿using Microsoft.Diagnostics.Runtime;
+using Microsoft.Diagnostics.Runtime.Desktop;
 using Microsoft.Diagnostics.Runtime.Interop;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Diagnostics.Runtime.Utilities;
@@ -361,6 +363,8 @@ namespace NetExt.Shim
 
         public string LocalPdbPath;
 
+        internal bool IsGenerated;
+
         private List<string> srcSrvs;
 
 
@@ -460,15 +464,81 @@ namespace NetExt.Shim
     public class StackFrame
     {
         #region ManagedSymbol
+        private static readonly ConditionalWeakTable<DataTarget, Dictionary<ulong, PdbReader>> generatedPdbs =
+            new ConditionalWeakTable<DataTarget, Dictionary<ulong, PdbReader>>();
         private Dictionary<PdbInfo, PdbReader> s_pdbReaders = new Dictionary<PdbInfo, PdbReader>();
 
-        
+        internal static void RegisterGeneratedPdb(ClrRuntime runtime, ulong imageBase, string pdbPath)
+        {
+            // PdbRestorer's PDB has its own identity, not the one in the original PE.
+            generatedPdbs.GetOrCreateValue(runtime.DataTarget)[imageBase] = new PdbReader(pdbPath);
+        }
+
+        private FileAndLineNumber GetGeneratedSourceLocation()
+        {
+            FileAndLineNumber location = new FileAndLineNumber();
+            var runtime = DebugApi.Runtime as DesktopRuntimeBase;
+            if (runtime == null || runtime.ClrInfo.Flavor != ClrFlavor.Core ||
+                !generatedPdbs.TryGetValue(runtime.DataTarget, out var modules))
+                return location;
+
+            var method = MethodDesc;
+            var module = method?.Type?.Module;
+            if (module == null || !modules.TryGetValue(module.ImageBase, out var pdb))
+                return location;
+
+            var function = pdb.GetFunctionFromToken(method.MetadataToken);
+            if (function?.SequencePoints == null)
+                return location;
+
+            ulong ip = frame.InstructionOffset;
+            var map = runtime.GetILMap(ip);
+            if (map == null)
+                return location;
+
+            // Query the code version containing this IP, not the method's current entry point.
+            var range = map.FirstOrDefault(m => m.ILOffset >= 0 && m.StartAddress <= ip && ip < m.EndAddress);
+            if (range.EndAddress == 0)
+                return location;
+
+            long bestOffset = -1;
+            foreach (var sequence in function.SequencePoints)
+            {
+                if (sequence?.Lines == null || String.IsNullOrEmpty(sequence.File?.Name))
+                    continue;
+
+                foreach (var point in sequence.Lines)
+                {
+                    if (point.Offset > range.ILOffset || point.Offset <= bestOffset ||
+                        point.LineBegin == 0 || point.LineBegin == 0xfeefee)
+                        continue;
+
+                    bestOffset = point.Offset;
+                    location = new FileAndLineNumber
+                    {
+                        File = sequence.File.Name,
+                        Line = (int)point.LineBegin,
+                        Address = ip,
+                        Start = range.StartAddress,
+                        End = range.EndAddress,
+                        IsManaged = true,
+                        IsGenerated = true
+                    };
+                }
+            }
+
+            return location;
+        }
 
         public FileAndLineNumber ManagedSourceLocation
 
         {
             get
             {
+                var generated = GetGeneratedSourceLocation();
+                if (generated.IsGenerated)
+                    return generated;
+
                 try
                 {
                     string localPath = null;
