@@ -1,4 +1,4 @@
-// Source Date: Monday, December 14, 2026 3:16:42 PM
+// Source Date: Tuesday, December 15, 2026 5:43:31 PM
 // Source File: C:\Users\fox_m\OneDrive\NewNetExt\netext\NetExt\helptxt.txt
 // This file was generated. Do not modify. Modify Source File instead
 #include "netext.h"
@@ -2076,6 +2076,10 @@ EXT_COMMAND(whelp,
 	if(keyword=="wconcurrentdict")
 	{
 		Dml("Dump items from a concurrent dictionary type\n");
+		Dml("Supports both the .NET Framework and .NET Core/.NET 5+ ConcurrentDictionary&lt;K,V&gt;\n");
+		Dml("implementation (including Linux dumps), which renamed the internal fields and changed\n");
+		Dml("the bucket array to an array of structs. On .NET Core, entries chained in the same\n");
+		Dml("bucket are all listed\n");
 		Dml("\n");
 		Dml("<b>Syntax:</b>\n");
 		Dml("-----------\n");
@@ -2096,6 +2100,18 @@ EXT_COMMAND(whelp,
 		Dml("    Items   : 1\n");
 		Dml("    System.__Canon m_key = 00007ff88aa0c158\n");
 		Dml("    System.__Canon m_value = 000000b8405af8c0 Microsoft.SharePoint.Utilities.SPExecutionTimeCounter\n");
+		Dml("\n");
+		Dml("<i>Dumps a .NET Core concurrent dictionary</i>\n");
+		Dml("------------------------\n");
+		Dml("	0:000&gt; !wconcurrentdict 000077eba00a9320\n");
+		Dml("	Items   : 8\n");
+		Dml("	[0]:==============================================(Bucket: 0)\n");
+		Dml("	System.__Canon _key = 000077eba00a9e20 key-3\n");
+		Dml("	System.Int32 _value = 9 (0n9)\n");
+		Dml("	[1]:==============================================(Bucket: 0)\n");
+		Dml("	System.__Canon _key = 000077eba00a9dd8 key-2\n");
+		Dml("	System.Int32 _value = 4 (0n4)\n");
+		Dml("	(...)\n");
 		Dml("\n");
 		Dml("\n");
 		Dml("\n");

@@ -9,6 +9,7 @@
 #include "Indexer.h"
 #include <cstring>
 #include <map>
+#include <set>
 
 
 #define GetArraySel(title, query) \
@@ -1980,6 +1981,116 @@ EXT_COMMAND(wmakesource,
 
 }
 
+// .NET Core/.NET 5+ ConcurrentDictionary<K,V>, verified live against a .NET 10 Linux dump:
+//   ConcurrentDictionary._tables -> Tables { _buckets, _locks, _countPerLock, ... }
+//   _buckets is VolatileNode[] (a struct array; each element wraps a single _node reference).
+//   Older .NET Core versions declared it as a plain Node[], so both forms are accepted.
+//   Node { _key, _next, _value, _hashcode } - collisions are chained through _next.
+static void ConcurrentDictCore(CLRDATA_ADDRESS tablesAddr)
+{
+	if (tablesAddr == NULL)
+	{
+		g_ExtInstancePtr->Out("Empty ConcurrentDictionary\n");
+		return;
+	}
+
+	std::vector<std::string> fields;
+	varMap fieldV;
+	fields.push_back("_buckets");
+	fields.push_back("_countPerLock");
+	DumpFields(tablesAddr, fields, 0, &fieldV);
+
+	if (fieldV.find("_buckets") == fieldV.end() || fieldV.find("_countPerLock") == fieldV.end())
+	{
+		g_ExtInstancePtr->Out("Could not locate the ConcurrentDictionary's internal fields\n");
+		return;
+	}
+
+	ObjDetail countPerLocks(fieldV["_countPerLock"].Value.ptr);
+	if (!countPerLocks.IsValid())
+	{
+		g_ExtInstancePtr->Out("ConcurrentDictionary consistency compromised\n");
+		return;
+	}
+
+	int count = 0;
+	for (DWORD i = 0; i < countPerLocks.NumComponents(); ++i)
+	{
+		ExtRemoteData rm(countPerLocks.DataPtr() + i * countPerLocks.InnerComponentSize(), sizeof(int));
+		count += rm.GetLong();
+	}
+
+	if (count == 0)
+	{
+		g_ExtInstancePtr->Out("Empty ConcurrentDictionary\n");
+		return;
+	}
+
+	ObjDetail buckets(fieldV["_buckets"].Value.ptr);
+	if (!buckets.IsValid())
+	{
+		g_ExtInstancePtr->Out("ConcurrentDictionary consistency compromised\n");
+		return;
+	}
+
+	g_ExtInstancePtr->Out("Items   : %i\n", count);
+
+	std::set<CLRDATA_ADDRESS> visited;
+	int c = 0;
+	for (DWORD i = 0; i < buckets.NumComponents(); ++i)
+	{
+		CLRDATA_ADDRESS elem = buckets.DataPtr() + i * buckets.InnerComponentSize();
+		CLRDATA_ADDRESS node = 0;
+		if (buckets.InnerIsValueType())
+		{
+			fields.clear();
+			fieldV.clear();
+			fields.push_back("_node");
+			DumpFields(elem, fields, buckets.InnerMT(), &fieldV);
+			if (fieldV.find("_node") == fieldV.end())
+			{
+				g_ExtInstancePtr->Out("Could not locate the ConcurrentDictionary's bucket node field\n");
+				return;
+			}
+			node = fieldV["_node"].Value.ptr;
+		}
+		else
+		{
+			node = ObjDetail::GetPTR(elem);
+		}
+
+		while (node != NULL)
+		{
+			if (!visited.insert(node).second)
+			{
+				g_ExtInstancePtr->Out("\nWARNING: Circular reference was detected. In runtime, a walk through this dictionary will hang the thread with high CPU.\n");
+				return;
+			}
+			ObjDetail nodeObj(node);
+			if (!nodeObj.IsValid())
+			{
+				g_ExtInstancePtr->Out("\nWARNING: Invalid node at %p. ConcurrentDictionary consistency compromised.\n", node);
+				return;
+			}
+			fields.clear();
+			fieldV.clear();
+			fields.push_back("_key");
+			fields.push_back("_value");
+			fields.push_back("_next");
+			DumpFields(node, fields, 0, &fieldV);
+			g_ExtInstancePtr->Out("[%i]:==============================================(Bucket: %u)\n", c++, i);
+			fields.pop_back();
+			DumpFields(node, fields, 0);
+			node = fieldV["_next"].Value.ptr;
+		}
+	}
+
+	if (c != count)
+	{
+		g_ExtInstancePtr->Out("\nWARNING: Walked %i nodes but the lock counters report %i items (the dump may have been taken during an update)\n", c, count);
+	}
+}
+
 EXT_COMMAND(wconcurrentdict,
 	"Dump ConcurrentDictionary. Use '!whelp wconcurrentdict' for detailed help",
 	"{;e,r;;Address,ConcurrentDictionary Address}")
@@ -1999,8 +2110,18 @@ EXT_COMMAND(wconcurrentdict,
 	std::vector<std::string> fields;
 	const std::string field("m_tables");
 	fields.push_back(field);
+	// .NET Core/.NET 5+ renamed m_tables -> _tables and reworked the inner layout
+	// (see ConcurrentDictCore), so it gets its own walker
+	fields.push_back("_tables");
 	varMap fields_map;
 	DumpFields(addr, fields, 0, &fields_map);
+
+	varMap::iterator coreTables = fields_map.find("_tables");
+	if (coreTables != fields_map.end())
+	{
+		ConcurrentDictCore(coreTables->second.Value.ptr);
+		return;
+	}
 
 	CLRDATA_ADDRESS tablesAddr = fields_map[field].Value.ptr;
 	if (tablesAddr == NULL)

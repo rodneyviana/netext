@@ -172,7 +172,7 @@ Listing objects from: 0000000004208000 to 0000000004210000 from thread: 20 [1780
 - [!wxml](#wxml) - Dump a XML document (.NET Framework and .NET Core/.NET 5+, including Linux)
 - [!wmakesource](#wmakesource) - It tries to reflect the current frame into source code
 - [!wopensource](#wopensource) - Open source file based on the IP provided
-- *(not working in .NETCore)* [!wconcurrentdict](#wconcurrentdict) - Dump a concurrent dictionary
+- [!wconcurrentdict](#wconcurrentdict) - Dump a concurrent dictionary
 - [!wsql](#wsql) - List SQL queries (System.Data.SqlClient and Microsoft.Data.SqlClient)
 ----
 
@@ -1219,6 +1219,8 @@ System.__Canon Value = 000001e080647618 Via
 
 <a id='wconcurrentdict'></a>
 ## !wconcurrentdict - Dump items in a dictionary type
+
+Supports both the .NET Framework and .NET Core/.NET 5+ ConcurrentDictionary<K,V> implementation (including Linux dumps), which renamed the internal fields and changed the bucket array to an array of structs. On .NET Core, entries chained in the same bucket are all listed.
 ```
 !wconcurrentdict <address>
 <address> - Address of the dictionary.
@@ -1232,6 +1234,18 @@ Items   : 1
 [0]:==============================================
 System.__Canon key = 00000001557d2a70 CompilerVersion
 System.__Canon value = 00000001557d2aa8 v2.0
+
+Dumps a .NET Core concurrent dictionary
+------------------------
+0:000> !wconcurrentdict 000077eba00a9320
+Items   : 8
+[0]:==============================================(Bucket: 0)
+System.__Canon _key = 000077eba00a9e20 key-3
+System.Int32 _value = 9 (0n9)
+[1]:==============================================(Bucket: 0)
+System.__Canon _key = 000077eba00a9dd8 key-2
+System.Int32 _value = 4 (0n4)
+(...)
 
 ```
 

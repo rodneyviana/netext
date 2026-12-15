@@ -1950,6 +1950,10 @@ Supports both the .NET Framework and .NET Core/.NET 5+ Hashtable implementation
 
 ##wconcurrentdict
 Dump items from a concurrent dictionary type
+Supports both the .NET Framework and .NET Core/.NET 5+ ConcurrentDictionary&lt;K,V&gt;
+implementation (including Linux dumps), which renamed the internal fields and changed
+the bucket array to an array of structs. On .NET Core, entries chained in the same
+bucket are all listed
 
 <b>Syntax:</b>
 -----------
@@ -1970,6 +1974,18 @@ Dump items from a concurrent dictionary type
     Items   : 1
     System.__Canon m_key = 00007ff88aa0c158
     System.__Canon m_value = 000000b8405af8c0 Microsoft.SharePoint.Utilities.SPExecutionTimeCounter
+
+<i>Dumps a .NET Core concurrent dictionary</i>
+------------------------
+	0:000&gt; !wconcurrentdict 000077eba00a9320
+	Items   : 8
+	[0]:==============================================(Bucket: 0)
+	System.__Canon _key = 000077eba00a9e20 key-3
+	System.Int32 _value = 9 (0n9)
+	[1]:==============================================(Bucket: 0)
+	System.__Canon _key = 000077eba00a9dd8 key-2
+	System.Int32 _value = 4 (0n4)
+	(...)
 
 
 
