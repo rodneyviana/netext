@@ -371,6 +371,20 @@ extern std::map<std::wstring, std::wstring> varsDict;
 
 const char __symbols[] = "abcdefghijklmnopqrstuvwxyz0123456789****************************";
 
+// Process data recovered from an ELF (Linux) core, which has no PEB. Filled by
+// EXT_CLASS::GetLinuxProcessInfo (apppool.cpp) from glibc's initial process stack
+// (argc/argv/envp/auxv, located via ld.so's __libc_stack_end) and libc's environ.
+struct LinuxProcInfo
+{
+	bool hasArgs;                          // argv was located
+	bool hasAuxv;                          // auxiliary vector was located
+	std::vector<std::string> argv;
+	std::vector<std::string> environment;  // current environment (libc environ), UTF-8
+	std::map<UINT64, UINT64> auxv;         // AT_* type -> value
+	std::string execFn;                    // AT_EXECFN string (path passed to execve)
+	LinuxProcInfo() : hasArgs(false), hasAuxv(false) {}
+};
+
 class EXT_CLASS : public ExtExtension
 {
 public:
@@ -457,6 +471,12 @@ public:
 	}
 
 
+	// True when the target has a Windows PEB. ELF (Linux) cores have none, and every
+	// PEB-based helper below throws on them
+	static bool HasWindowsPeb();
+	static bool GetLinuxProcessInfo(LinuxProcInfo& Info);
+	static std::wstring Utf8ToWide(const std::string& Str);
+
 	static std::map<std::wstring, std::wstring> GetProcessEnvVar(bool EnableCache = true)
 	{
 		if (EnableCache && varsDict.size() > 0)
@@ -467,6 +487,22 @@ public:
 		if (!EnableCache)
 		{
 			varsDict.clear();
+		}
+
+		if (!HasWindowsPeb())
+		{
+			LinuxProcInfo info;
+			if (GetLinuxProcessInfo(info))
+			{
+				for (auto& var : info.environment)
+				{
+					std::wstring str = Utf8ToWide(var);
+					size_t eq = str.find_first_of(L"=");
+					if (eq != std::wstring::npos)
+						varsDict.emplace(str.substr(0, eq), str.substr(eq + 1));
+				}
+			}
+			return varsDict;
 		}
 
 		ExtRemoteTyped peb("(ntdll!_PEB*)@$extin", g_ExtInstancePtr->EvalExprU64("@$peb"));
@@ -685,6 +721,8 @@ public:
 	std::ostringstream regexsearch(const string& Target, const string& Pattern, bool Not, bool CaseSensitive, const string& Flavor);
 	void wfrom_internal(FromFlags flags);
 	void HashInternal(CLRDATA_ADDRESS Addr);
+	void AspNetCoreHostInternal();
+	void LinuxProcessInternal();
 	void OnSessionAccessible(ULONG64 Argument);
 
 

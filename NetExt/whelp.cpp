@@ -1,4 +1,4 @@
-// Source Date: Tuesday, December 15, 2026 5:43:31 PM
+// Source Date: Tuesday, December 15, 2026 6:27:22 PM
 // Source File: C:\Users\fox_m\OneDrive\NewNetExt\netext\NetExt\helptxt.txt
 // This file was generated. Do not modify. Modify Source File instead
 #include "netext.h"
@@ -42,7 +42,7 @@ EXT_COMMAND(whelp,
 		Dml("!<link cmd=\"!whelp wdomain\">wdomain</link> - Dump all Application Domains\n");
 		Dml("!<link cmd=\"!whelp wmodule\">wmodule</link> - List modules based on a pattern\n");
 		Dml("!<link cmd=\"!whelp wtime\">wtime</link> - Show UTC and local time\n");
-		Dml("!<link cmd=\"!whelp wapppool\">wapppool</link> - Display AppPool details\n");
+		Dml("!<link cmd=\"!whelp wapppool\">wapppool</link> - Display AppPool details, or the process and ASP.NET Core host on Linux/self-hosted\n");
 		Dml("!<link cmd=\"!whelp wk\">wk</link> - Dump current thread's stack trace in mixed mode (native and managed)\n");
 		Dml("!<link cmd=\"!whelp wp\">wp</link> - Step over managed code (like F10 in Visual Studio)\n");
 		Dml("!<link cmd=\"!whelp wt\">wt</link> - Step into managed code (like F11 in Visual Studio)\n");
@@ -454,15 +454,91 @@ EXT_COMMAND(whelp,
 	}
 	if(keyword=="wapppool")
 	{
-		Dml("Display information about the application pool and IIS\n");
+		Dml("Display information about the application pool and IIS. When the process is not\n");
+		Dml("hosted by IIS it shows the closest equivalents instead:\n");
+		Dml("\n");
+		Dml("- Windows, not w3wp (e.g. self-hosted Kestrel): process id, command line, account,\n");
+		Dml("  machine name and .NET runtime version.\n");
+		Dml("- Linux dumps (no IIS/AppPool): process name, pid and parent pid, executable, full\n");
+		Dml("  command line, account (uid/gid), platform, .NET runtime version, what launched\n");
+		Dml("  the process (systemd, container, Kubernetes or an interactive shell) and the\n");
+		Dml("  ASP.NET Core hosting environment variables. The command line, environment and\n");
+		Dml("  auxiliary vector are read from the initial process stack (located through\n");
+		Dml("  ld.so's __libc_stack_end and libc's environ), so no PEB is needed. The parent\n");
+		Dml("  pid comes from WinDbg's !ELFBinComposition.ntprpsinfo when it is available.\n");
+		Dml("- .NET Core/.NET 5+ on either OS: an ASP.NET Core section with the hosting\n");
+		Dml("  environment (application name, environment, content and web root), the Kestrel\n");
+		Dml("  server addresses, the listen endpoints in use (endpoint, TLS, protocols) and the\n");
+		Dml("  parsed \"Kestrel\" configuration section (ConfigurationReader: configured\n");
+		Dml("  endpoints, named certificates and endpoint defaults). This section needs the\n");
+		Dml("  heap index, so run !windex first. Certificate passwords are never displayed.\n");
+		Dml("\n");
+		Dml("On Linux dumps !wvar also lists the process environment, read the same way.\n");
 		Dml("\n");
 		Dml("<b>Syntax:</b>\n");
 		Dml("-------\n");
-		Dml(" \n");
+		Dml("\n");
 		Dml("!wapppool\n");
 		Dml("\n");
 		Dml("<b>Example:</b>\n");
 		Dml("----------\n");
+		Dml("\n");
+		Dml("<i>Linux .NET 10 dump of an ASP.NET Core app on Kestrel</i>\n");
+		Dml("--------------------------------------------------\n");
+		Dml("0:000&gt; !windex\n");
+		Dml("0:000&gt; !wapppool\n");
+		Dml("Linux Process (no IIS/AppPool on this platform)\n");
+		Dml("================================\n");
+		Dml("Process Name         : ScenarioHost\n");
+		Dml("Process ID           : 3118057 (parent: 3117988)\n");
+		Dml("Executable           : /home/user/ScenarioHost/bin/Debug/net10.0/ScenarioHost\n");
+		Dml("Full Command Line    : /home/user/ScenarioHost/bin/Debug/net10.0/ScenarioHost --http-port 5080 --https-port 5443\n");
+		Dml("Process Account      : user (uid=1000 gid=1000)\n");
+		Dml("Platform             : x86_64\n");
+		Dml("Machine Name         : (HOSTNAME not set in the process environment)\n");
+		Dml(".NET Runtime         : 10.0.10 (/usr/local/share/dotnet/shared/Microsoft.NETCore.App/10.0.10)\n");
+		Dml("Launched By          : interactive shell (TERM is set)\n");
+		Dml("Hosting Variables    :\n");
+		Dml("   ASPNETCORE_ENVIRONMENT=Development\n");
+		Dml("Environment          : 49 variable(s), use !wvar to list them\n");
+		Dml("\n");
+		Dml("ASP.NET Core Host\n");
+		Dml("================================\n");
+		Dml("Application Name     : ScenarioHost\n");
+		Dml("Environment          : Development\n");
+		Dml("Content Root         : /home/user/ScenarioHost\n");
+		Dml("Web Root             : (not set)\n");
+		Dml("ASP.NET Core Version : 10.0.10 (/usr/local/share/dotnet/shared/Microsoft.AspNetCore.App/10.0.10)\n");
+		Dml("Hosting Environment  : 000077eba0041528\n");
+		Dml("\n");
+		Dml("Kestrel Server\n");
+		Dml("================================\n");
+		Dml("Server Object        : 000077eba00a5ee0\n");
+		Dml("Started              : Yes\n");
+		Dml("Server Addresses     :\n");
+		Dml("   http://127.0.0.1:5080\n");
+		Dml("   https://127.0.0.1:5443\n");
+		Dml("\n");
+		Dml("Kestrel Options\n");
+		Dml("================================\n");
+		Dml("Options Object       : 000077eba00a5f70\n");
+		Dml("Add Server Header    : Yes\n");
+		Dml("Allow Synchronous IO : No\n");
+		Dml("Dev Certificate Used : Yes\n");
+		Dml("Limits               : 000077eba00a60c0\n");
+		Dml("Listen Options       : 2 in use (0 from code, 0 from configuration)\n");
+		Dml("\n");
+		Dml("Address          Endpoint                         TLS Protocols        Config Endpoint\n");
+		Dml("000077eba04a48e8 127.0.0.1:5080                   No  Http1AndHttp2    -\n");
+		Dml("000077eba04b4a18 127.0.0.1:5443                   Yes Http1AndHttp2    -\n");
+		Dml("\n");
+		Dml("Kestrel Configuration\n");
+		Dml("================================\n");
+		Dml("Configuration Reader : 000077eba04a4000\n");
+		Dml("Configuration Path   : Kestrel\n");
+		Dml("Named Certificates   : 0\n");
+		Dml("Endpoint Defaults    : Protocols=(default) SslProtocols=(default) ClientCertificateMode=(default)\n");
+		Dml("Configured Endpoints : 0\n");
 		Dml("\n");
 		Dml("<i>Display information about app pool and IIS</i>\n");
 		Dml("--------------------------------------------------\n");
