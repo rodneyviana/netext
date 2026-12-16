@@ -150,7 +150,7 @@ Listing objects from: 0000000004208000 to 0000000004210000 from thread: 20 [1780
 - [!wk](#wk) - Dump current thread's stack trace in mixed mode (native and managed)
 - [!wp](#wp) - Step over managed code. This is similar to F10 in Visual Studio.
 - [!wt](#wt) - Step into managed code. This is similar to F11 in Visual Studio.
-- [!wvar](#wvar) - List process's environment variable.
+- [!wvar](#wvar) - List process's environment variable (Windows and Linux dumps).
 - (*new*) [!wsetruntime](#wsetruntime) - Let you change which runtime to use (when netcore and regular .NET are on a same process)
 
 *Special Purpose*
@@ -264,6 +264,9 @@ Parameters:
 ```
 <a id='wvar'></a>
 ## !wvar - List process environment variables. It allows filtering the vars.
+Works on Windows dumps (read from the PEB) and on Linux dumps, where the
+environment is read from libc's environ (falling back to the initial process
+stack), since an ELF core has no PEB.
 
 
 ```
@@ -2461,7 +2464,7 @@ $todbgvar(<i>, <expr>) - Set the debugger pseudo register $t<i> to the value of 
 $dbgeval(<str>) - Return the debugger evaluated integer for the expression in <str>
 $dbgrun(<str>) - Run command in <str> and return the string result (it cannot be used to run
 	command from the extension like, for example, run a !wfrom inside a !wfrom)
-*new* $env(<str>) - Return the environment variable (from PEB)
+*new* $env(<str>) - Return the environment variable (from the PEB on Windows dumps, from libc's environ on Linux dumps)
 
 
 

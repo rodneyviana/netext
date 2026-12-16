@@ -1,4 +1,4 @@
-// Source Date: Tuesday, December 15, 2026 6:27:22 PM
+// Source Date: Tuesday, December 15, 2026 7:22:46 PM
 // Source File: C:\Users\fox_m\OneDrive\NewNetExt\netext\NetExt\helptxt.txt
 // This file was generated. Do not modify. Modify Source File instead
 #include "netext.h"
@@ -46,7 +46,7 @@ EXT_COMMAND(whelp,
 		Dml("!<link cmd=\"!whelp wk\">wk</link> - Dump current thread's stack trace in mixed mode (native and managed)\n");
 		Dml("!<link cmd=\"!whelp wp\">wp</link> - Step over managed code (like F10 in Visual Studio)\n");
 		Dml("!<link cmd=\"!whelp wt\">wt</link> - Step into managed code (like F11 in Visual Studio)\n");
-		Dml("!<link cmd=\"!whelp wvar\">wvar</link> - Display process environment variables\n");
+		Dml("!<link cmd=\"!whelp wvar\">wvar</link> - Display process environment variables (Windows and Linux dumps)\n");
 		Dml("<b>*(new)*</b> !<link cmd=\"!whelp wsetruntime\">wsetruntime</link> - Select a runtime when more than 1 is in the process\n");
 		Dml("\n");
 		Dml("<b>Special</b>\n");
@@ -115,6 +115,9 @@ EXT_COMMAND(whelp,
 	if(keyword=="wvar")
 	{
 		Dml("List process environment variables. It allows filtering the vars.\n");
+		Dml("Works on Windows dumps (read from the PEB) and on Linux dumps, where the\n");
+		Dml("environment is read from libc's environ (falling back to the initial process\n");
+		Dml("stack), since an ELF core has no PEB.\n");
 		Dml("\n");
 		Dml("<b>Syntax:</b>\n");
 		Dml("-------\n");
@@ -2848,7 +2851,7 @@ EXT_COMMAND(whelp,
 		Dml("<b>$dbgeval(&lt;str&gt;)</b> - Return the debugger evaluated integer for the expression in &lt;str&gt;\n");
 		Dml("<b>$dbgrun(&lt;str&gt;)</b> - Run command in &lt;str&gt; and return the string result (it cannot be used to run\n");
 		Dml("	command from the extension like, for example, run a !wfrom inside a !wfrom)\n");
-		Dml("*new* <b>$env(&lt;str&gt;)</b> - Return the environment variable (from PEB)\n");
+		Dml("*new* <b>$env(&lt;str&gt;)</b> - Return the environment variable (from the PEB on Windows dumps, from libc's environ on Linux dumps)\n");
 		Dml("\n");
 		Dml("\n");
 		Dml("\n");

@@ -28,7 +28,7 @@
 !||wk|| - Dump current thread's stack trace in mixed mode (native and managed)
 !||wp|| - Step over managed code (like F10 in Visual Studio)
 !||wt|| - Step into managed code (like F11 in Visual Studio)
-!||wvar|| - Display process environment variables
+!||wvar|| - Display process environment variables (Windows and Linux dumps)
 <b>*(new)*</b> !||wsetruntime|| - Select a runtime when more than 1 is in the process
 
 <b>Special</b>
@@ -91,6 +91,9 @@ Runtime already set. Initializing 0: D:\Program Files (x86)\dotnet\shared\Micros
 
 ##wvar
 List process environment variables. It allows filtering the vars.
+Works on Windows dumps (read from the PEB) and on Linux dumps, where the
+environment is read from libc's environ (falling back to the initial process
+stack), since an ELF core has no PEB.
 
 <b>Syntax:</b>
 -------
@@ -2698,7 +2701,7 @@ calculated: System.Web.HttpContext.Unroot()
 <b>$dbgeval(&lt;str&gt;)</b> - Return the debugger evaluated integer for the expression in &lt;str&gt;
 <b>$dbgrun(&lt;str&gt;)</b> - Run command in &lt;str&gt; and return the string result (it cannot be used to run
 	command from the extension like, for example, run a !wfrom inside a !wfrom)
-*new* <b>$env(&lt;str&gt;)</b> - Return the environment variable (from PEB)
+*new* <b>$env(&lt;str&gt;)</b> - Return the environment variable (from the PEB on Windows dumps, from libc's environ on Linux dumps)
 
 
 
