@@ -1,7 +1,7 @@
 # UPDATE
 **Now supporting Linux dump files!**
 
-# LATEST VERSION: 3.0.12.5000  [here](https://github.com/rodneyviana/netext/releases)
+# LATEST VERSION: 3.0.13.5000  [here](https://github.com/rodneyviana/netext/releases)
 # Description
 *Getting started*
 - Open WinDBG. Load netext
@@ -146,7 +146,7 @@ Listing objects from: 0000000004208000 to 0000000004210000 from thread: 20 [1780
 - [!wdomain ](#wdomain) - Dump all Application Domains
 - [!wmodule](#wmodule) - List modules based on a pattern
 - [!wtime](#wtime) - Show UTC and local time
-- [!wapppool](#wapppool) - Display AppPool details
+- [!wapppool](#wapppool) - Display AppPool details, or the process and ASP.NET Core host on Linux/self-hosted
 - [!wk](#wk) - Dump current thread's stack trace in mixed mode (native and managed)
 - [!wp](#wp) - Step over managed code. This is similar to F10 in Visual Studio.
 - [!wt](#wt) - Step into managed code. This is similar to F11 in Visual Studio.
@@ -172,7 +172,7 @@ Listing objects from: 0000000004208000 to 0000000004210000 from thread: 20 [1780
 - [!wxml](#wxml) - Dump a XML document (.NET Framework and .NET Core/.NET 5+, including Linux)
 - [!wmakesource](#wmakesource) - It tries to reflect the current frame into source code
 - [!wopensource](#wopensource) - Open source file based on the IP provided
-- *(not working in .NETCore)* [!wconcurrentdict](#wconcurrentdict) - Dump a concurrent dictionary
+- [!wconcurrentdict](#wconcurrentdict) - Dump a concurrent dictionary
 - [!wsql](#wsql) - List SQL queries (System.Data.SqlClient and Microsoft.Data.SqlClient)
 ----
 
@@ -289,6 +289,105 @@ USERPROFILE=C:\Users\rodneyviana
 
 ```
 
+<a id='wapppool'></a>
+## !wapppool - Display AppPool details, or the process and ASP.NET Core host on Linux/self-hosted
+```
+Display information about the application pool and IIS. When the process is not
+hosted by IIS it shows the closest equivalents instead:
+
+- Windows, not w3wp (e.g. self-hosted Kestrel): process id, command line, account,
+  machine name and .NET runtime version.
+- Linux dumps (no IIS/AppPool): process name, pid and parent pid, executable, full
+  command line, account (uid/gid), platform, .NET runtime version, what launched
+  the process (systemd, container, Kubernetes or an interactive shell) and the
+  ASP.NET Core hosting environment variables. The command line, environment and
+  auxiliary vector are read from the initial process stack (located through
+  ld.so's __libc_stack_end and libc's environ), so no PEB is needed. The parent
+  pid comes from WinDbg's !ELFBinComposition.ntprpsinfo when it is available.
+- .NET Core/.NET 5+ on either OS: an ASP.NET Core section with the hosting
+  environment (application name, environment, content and web root), the Kestrel
+  server addresses, the listen endpoints in use (endpoint, TLS, protocols) and the
+  parsed "Kestrel" configuration section (ConfigurationReader: configured
+  endpoints, named certificates and endpoint defaults). This section needs the
+  heap index, so run !windex first. Certificate passwords are never displayed.
+
+On Linux dumps !wvar also lists the process environment, read the same way.
+
+Syntax:
+-------
+ 
+!wapppool
+
+Linux .NET 10 dump of an ASP.NET Core app on Kestrel
+--------------------------------------------------
+0:000> !windex
+0:000> !wapppool
+Linux Process (no IIS/AppPool on this platform)
+================================
+Process Name         : ScenarioHost
+Process ID           : 3118057 (parent: 3117988)
+Executable           : /home/user/ScenarioHost/bin/Debug/net10.0/ScenarioHost
+Full Command Line    : /home/user/ScenarioHost/bin/Debug/net10.0/ScenarioHost --http-port 5080 --https-port 5443
+Process Account      : user (uid=1000 gid=1000)
+Platform             : x86_64
+Machine Name         : (HOSTNAME not set in the process environment)
+.NET Runtime         : 10.0.10 (/usr/local/share/dotnet/shared/Microsoft.NETCore.App/10.0.10)
+Launched By          : interactive shell (TERM is set)
+Hosting Variables    :
+   ASPNETCORE_ENVIRONMENT=Development
+Environment          : 49 variable(s), use !wvar to list them
+
+ASP.NET Core Host
+================================
+Application Name     : ScenarioHost
+Environment          : Development
+Content Root         : /home/user/ScenarioHost
+Web Root             : (not set)
+ASP.NET Core Version : 10.0.10 (/usr/local/share/dotnet/shared/Microsoft.AspNetCore.App/10.0.10)
+Hosting Environment  : 000077eba0041528
+
+Kestrel Server
+================================
+Server Object        : 000077eba00a5ee0
+Started              : Yes
+Server Addresses     : 
+   http://127.0.0.1:5080
+   https://127.0.0.1:5443
+
+Kestrel Options
+================================
+Options Object       : 000077eba00a5f70
+Add Server Header    : Yes
+Allow Synchronous IO : No
+Dev Certificate Used : Yes
+Limits               : 000077eba00a60c0
+Listen Options       : 2 in use (0 from code, 0 from configuration)
+
+Address          Endpoint                         TLS Protocols        Config Endpoint
+000077eba04a48e8 127.0.0.1:5080                   No  Http1AndHttp2    -
+000077eba04b4a18 127.0.0.1:5443                   Yes Http1AndHttp2    -
+
+Kestrel Configuration
+================================
+Configuration Reader : 000077eba04a4000
+Configuration Path   : Kestrel
+Named Certificates   : 0
+Endpoint Defaults    : Protocols=(default) SslProtocols=(default) ClientCertificateMode=(default)
+Configured Endpoints : 0
+
+Display information about app pool and IIS
+--------------------------------------------------
+0:000> !wapppool
+
+AppPool Name         : MvcPool
+AppPool .NET Version : v4.0
+IIS Version          : 8.5.9600.16384
+Full Command Line    : c:\windows\system32\inetsrv\w3wp.exe -ap "MvcPool" -v "v4.0" -l "webengine4.dll" -a \\.\pipe\iisipm51f8fce9-1dfd-4089-b06e-b34792859213 -h "C:\inetpub\temp\apppools\MvcPool\MvcPool.config" -w "" -m 0 -t 20 -ta 0
+Process Account      : CONTOSO\SPFarmAdmin
+Machine Name         : CONTOSOWFE001
+Domain Name          : CONTOSO
+```
+
 <a id='wp'></a>
 ## !wp - Step over managed code. This is similar to F10 in Visual Studio. 
 If you use command 'p' in WinDbg it will go over a simple assembly line and
@@ -298,19 +397,11 @@ will not understand managed code.
 Syntax:
 -------
  
-!wapppool
+!wp
 
-Display information about app pool and IIS
+Step over a managed line
 --------------------------------------------------
-0:000&gt; !wapppool
-
-AppPool Name         : MvcPool
-AppPool .NET Version : v4.0
-IIS Version          : 8.5.9600.16384
-Full Command Line    : c:\windows\system32\inetsrv\w3wp.exe -ap "MvcPool" -v "v4.0" -l "webengine4.dll" -a \\.\pipe\iisipm51f8fce9-1dfd-4089-b06e-b34792859213 -h "C:\inetpub\temp\apppools\MvcPool\MvcPool.config" -w "" -m 0 -t 20 -ta 0
-Process Account      : CONTOSO\SPFarmAdmin
-Machine Name         : CONTOSOWFE001
-Domain Name          : CONTOSO
+0:016> !wp
 ```
 
 <a id='wt'></a>
@@ -1219,6 +1310,8 @@ System.__Canon Value = 000001e080647618 Via
 
 <a id='wconcurrentdict'></a>
 ## !wconcurrentdict - Dump items in a dictionary type
+
+Supports both the .NET Framework and .NET Core/.NET 5+ ConcurrentDictionary<K,V> implementation (including Linux dumps), which renamed the internal fields and changed the bucket array to an array of structs. On .NET Core, entries chained in the same bucket are all listed.
 ```
 !wconcurrentdict <address>
 <address> - Address of the dictionary.
@@ -1232,6 +1325,18 @@ Items   : 1
 [0]:==============================================
 System.__Canon key = 00000001557d2a70 CompilerVersion
 System.__Canon value = 00000001557d2aa8 v2.0
+
+Dumps a .NET Core concurrent dictionary
+------------------------
+0:000> !wconcurrentdict 000077eba00a9320
+Items   : 8
+[0]:==============================================(Bucket: 0)
+System.__Canon _key = 000077eba00a9e20 key-3
+System.Int32 _value = 9 (0n9)
+[1]:==============================================(Bucket: 0)
+System.__Canon _key = 000077eba00a9dd8 key-2
+System.Int32 _value = 4 (0n4)
+(...)
 
 ```
 

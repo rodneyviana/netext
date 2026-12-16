@@ -233,3 +233,6 @@ pip-log.txt
 *.ipdb
 *.recipe
 *.FileListAbsolute.txt
+# Old release zips are archived locally by MakeVersion.ps1; only the latest release is kept in the repo
+# (older ones are on the GitHub releases page and in git history)
+Binaries/Archive/

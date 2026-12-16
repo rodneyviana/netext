@@ -107,14 +107,18 @@ if($badversion)
       {
          Sign-File -FilePath $file
       }
-      if(-not $file.Contains("x86"))
+      # '.\Release32\NetExt.pdb' has neither 'x86' nor 'x64' in its path; without the
+      # Release32/Release64 check it was copied to both folders and overwrote the x64 PDB
+      $isX86 = $file.Contains("x86") -or $file.Contains("Release32")
+      $isX64 = $file.Contains("x64") -or $file.Contains("Release64")
+      if(-not $isX86)
       {
          Copy-Item -Path $file -Destination $x64
          Copy-Item -Path $file -Destination .\Binaries\x64
          Write-Host "Copying $file to $x64";
       }
 
-      if(-not $file.Contains("x64"))
+      if(-not $isX64)
       {
          Copy-Item -Path $file -Destination $x86
          Copy-Item -Path $file -Destination .\Binaries\x86
